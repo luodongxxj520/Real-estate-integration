@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>房地合一稅 - 售價回推計算機</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f0f2f5;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            box-sizing: border-box; /* 確保padding不會撐大寬度 */
+        }
+        input:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+        .btn {
+            width: 100%;
+            padding: 15px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: background 0.3s;
+        }
+        .btn:active {
+            background-color: #0056b3;
+        }
+        .result-box {
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #e9f7ef;
+            border: 1px solid #c3e6cb;
+            border-radius: 8px;
+            display: none; /* 預設隱藏 */
+        }
+        .result-title {
+            color: #155724;
+            font-weight: bold;
+            font-size: 1.1em;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .result-value {
+            color: #d9534f; /* 紅色強調 */
+            font-size: 2em;
+            font-weight: bold;
+            text-align: center;
+            margin: 10px 0;
+        }
+        .breakdown {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 15px;
+            border-top: 1px dashed #ccc;
+            padding-top: 10px;
+        }
+        .row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🏠 實拿金額回推售價</h2>
+    
+    <div class="form-group">
+        <label>1. 房屋取得成本 (萬元)</label>
+        <input type="number" id="cost" placeholder="例如：855" inputmode="decimal">
+    </div>
+
+    <div class="form-group">
+        <label>2. 預計實拿金額 (萬元)</label>
+        <input type="number" id="target" placeholder="例如：1000" inputmode="decimal">
+    </div>
+
+    <div class="form-group">
+        <label>3. 房地合一稅率</label>
+        <select id="taxRate">
+            <option value="0.45">45% (持有2年以內)</option>
+            <option value="0.35" selected>35% (持有2-5年)</option>
+            <option value="0.20">20% (持有5-10年)</option>
+            <option value="0.15">15% (持有10年以上)</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>4. 仲介服務費 (%)</label>
+        <select id="feeRate">
+            <option value="0.04" selected>4% (賣方全額)</option>
+            <option value="0.03">3%</option>
+            <option value="0.02">2%</option>
+            <option value="0.01">1%</option>
+            <option value="0">0% (自行買賣)</option>
+        </select>
+    </div>
+
+    <button class="btn" onclick="calculate()">開始計算</button>
+
+    <div id="resultBox" class="result-box">
+        <div class="result-title">建議成交價格</div>
+        <div class="result-value" id="finalPrice">0 萬</div>
+        
+        <div class="breakdown">
+            <div class="row">
+                <span>(-) 仲介服務費：</span>
+                <span id="displayFee">0</span>
+            </div>
+            <div class="row">
+                <span>(-) 房地合一稅：</span>
+                <span id="displayTax">0</span>
+            </div>
+            <div class="row" style="margin-top:5px; font-weight:bold; color:#333;">
+                <span>(=) 實拿金額：</span>
+                <span id="displayNet">0</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calculate() {
+        // 1. 獲取輸入值
+        let cost = parseFloat(document.getElementById('cost').value);
+        let target = parseFloat(document.getElementById('target').value);
+        let taxRate = parseFloat(document.getElementById('taxRate').value);
+        let feeRate = parseFloat(document.getElementById('feeRate').value);
+
+        // 檢查輸入是否完整
+        if (isNaN(cost) || isNaN(target)) {
+            alert("請輸入完整的金額！");
+            return;
+        }
+
+        // 2. 計算公式 (數學推導)
+        // 公式： 0.96x - (0.96x - 855)*0.35 = 1000
+        // 通用公式： (1-fee)*x - [(1-fee)*x - cost]*tax = target
+        // 整理後求 x： x = (target - cost * tax) / ((1 - fee) * (1 - tax))
+
+        let numerator = target - (cost * taxRate);
+        let denominator = (1 - feeRate) * (1 - taxRate);
+        
+        let finalPrice = numerator / denominator;
+
+        // 3. 驗算細項 (用於顯示)
+        let serviceFee = finalPrice * feeRate;
+        let netAfterFee = finalPrice - serviceFee; // 也就是 0.96x
+        let taxableIncome = netAfterFee - cost;    // 獲利金額 (0.96x - 855)
+        let taxAmount = taxableIncome * taxRate;   // 稅金
+        
+        // 如果獲利是負的，稅金為0 (不退稅)
+        if (taxableIncome < 0) {
+            taxAmount = 0;
+            // 如果沒獲利，公式會變簡單： (1-fee)x = target -> x = target / (1-fee)
+            finalPrice = target / (1 - feeRate);
+            serviceFee = finalPrice * feeRate;
+        }
+
+        let verifyNet = finalPrice - serviceFee - taxAmount;
+
+        // 4. 顯示結果 (取小數點後2位)
+        document.getElementById('finalPrice').innerText = finalPrice.toFixed(2) + " 萬";
+        document.getElementById('displayFee').innerText = serviceFee.toFixed(2) + " 萬";
+        document.getElementById('displayTax').innerText = taxAmount.toFixed(2) + " 萬";
+        document.getElementById('displayNet').innerText = verifyNet.toFixed(2) + " 萬";
+
+        // 顯示結果區塊
+        document.getElementById('resultBox').style.display = "block";
+    }
+</script>
+
+</body>
+</html>
